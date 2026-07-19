@@ -1,0 +1,1063 @@
+<!doctype html>
+<html>
+  <head>
+      <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <title>AI Smart Quiz Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <!-- MathJax for rendering LaTeX formulas -->
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <body>
+      <div class="bg-animated"></div>
+      <div class="particles"></div>
+      <!-- Splash Animation -->
+      <div id="splashScreen" style="position:fixed;z-index:10000;top:0;left:0;width:100vw;height:100vh;background:var(--bg-primary);display:flex;align-items:center;justify-content:center;flex-direction:column;">
+        <div style="font-size:3rem;font-weight:900;color:#fff;display:flex;align-items:center;gap:18px;">
+          <span style="font-size:4rem;animation:spin 2s linear infinite;">⚡</span>
+          <span style="background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Quiz AI</span>
+        </div>
+        <div style="margin-top:18px;color:var(--text-secondary);font-size:1.2rem;">Loading...</div>
+      </div>
+      <!-- Shown instead of everything else if the page isn't being served by node server.js -->
+      <div id="wrongOriginScreen" style="position:fixed;z-index:20000;top:0;left:0;width:100vw;height:100vh;background:#0B1120;display:none;align-items:center;justify-content:center;">
+        <div style="max-width:560px;background:rgba(255,255,255,0.06);padding:36px 32px;border-radius:22px;border:1.5px solid rgba(239,68,68,0.4);color:#fff;font-family:'Inter','Segoe UI',Arial,sans-serif;">
+          <div style="font-size:1.6rem;font-weight:800;color:#EF4444;margin-bottom:14px;">⚠️ This page isn't connected to its server</div>
+          <p style="line-height:1.5;">You opened this file directly (or through a different tool like VS Code "Go Live"), so there's no backend behind it right now. Sign-in and quiz generation can't work from here.</p>
+          <p style="line-height:1.5;"><b>To fix it:</b></p>
+          <ol style="line-height:1.7;">
+            <li>Open a terminal in the project folder.</li>
+            <li>Run <code style="background:#111827;padding:2px 6px;border-radius:6px;">node server.js</code></li>
+            <li>Wait for <code style="background:#111827;padding:2px 6px;border-radius:6px;">Server running on port 3000</code></li>
+            <li>In your browser's address bar, go to <code style="background:#111827;padding:2px 6px;border-radius:6px;">http://localhost:3000</code></li>
+          </ol>
+          <p style="line-height:1.5;color:#9CA3AF;">Do not double-click <code>index.html</code> in File Explorer, and don't use a separate static-file preview extension — this app must be loaded from the Node server itself.</p>
+          <p id="currentLocationNote" style="line-height:1.5;color:#9CA3AF;font-size:0.9rem;"></p>
+        </div>
+      </div>
+      <!-- Auth Screen -->
+      <div id="authScreen" style="position:fixed;z-index:9999;top:0;left:0;width:100vw;height:100vh;background:var(--bg-primary);display:none;align-items:center;justify-content:center;flex-direction:column;">
+        <div style="background:var(--card-bg);padding:40px 32px;border-radius:22px;box-shadow:0 8px 32px 0 var(--glow-accent);text-align:center;">
+          <div style="font-size:2.2rem;font-weight:700;margin-bottom:18px;color:#fff;">Welcome to Quiz AI</div>
+          <div id="authError" style="display:none;color:var(--danger);margin-bottom:14px;"></div>
+          <div id="g_id_onload"
+            data-client_id="911183752774-3906i53l6sptsn62704qb755o625cb7s.apps.googleusercontent.com"
+            data-context="signin"
+            data-ux_mode="popup"
+            data-callback="handleGoogleSignIn"
+            data-auto_prompt="false">
+          </div>
+          <div class="g_id_signin"
+            data-type="standard"
+            data-shape="pill"
+            data-theme="outline"
+            data-text="sign_in_with"
+            data-size="large"
+            data-logo_alignment="left">
+          </div>
+          <button id="continueGuestBtn" class="btn-glow" style="width:100%;background:linear-gradient(90deg,#22C55E,#06B6D4);margin-top:18px;">Continue as Guest</button>
+        </div>
+      </div>
+      <div class="app-container" id="mainApp" style="display:none;">
+        <aside class="sidebar" id="sidebar">
+          <div class="logo-glow">
+            <span class="logo-gradient">⚡</span>
+            <span class="logo-text">QuizAI</span>
+          </div>
+          <nav class="sidebar-menu">
+            <div class="menu-item active" data-page="dashboard"><span>🏠</span>Dashboard</div>
+            <div class="menu-item" data-page="generate"><span>📝</span>Generate Quiz</div>
+            <div class="menu-item" data-page="history"><span>📜</span>History</div>
+            <div class="menu-item" data-page="settings"><span>⚙️</span>Settings</div>
+          </nav>
+          <button class="sidebar-toggle" id="sidebarToggle">☰</button>
+        </aside>
+        <main class="main-area">
+          <header class="main-header" style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px;">
+            <div>
+              <h1 class="shiny-heading">AI Smart Quiz Generator</h1>
+              <p class="subheading">Turn your notes into quizzes with AI. Fast. Accurate. Fun.</p>
+              <div class="user-greeting" id="userGreeting"></div>
+            </div>
+            <div class="theme-toggle-group" id="themeToggleGroup">
+              <button class="theme-btn" data-theme="light" title="Light theme">☀️ Light</button>
+              <button class="theme-btn" data-theme="dark" title="Dark theme">🌙 Dark</button>
+              <button class="theme-btn" data-theme="neonblue" title="Neon Blue theme">💠 Neon Blue</button>
+            </div>
+          </header>
+          <section class="dashboard-page page-section" id="dashboardPage">
+            <div class="glass-card fade-in">
+              <h2 class="card-title">Quick Start</h2>
+              <p>Jump right in and generate a quiz from your notes or PDF.</p>
+              <button class="btn-glow" id="gotoGenerate">Generate Quiz</button>
+            </div>
+            <div class="glass-card fade-in">
+              <h2 class="card-title">Your Stats</h2>
+              <div class="stat-grid" id="statGrid">
+                <div class="stat-tile"><div class="stat-value">–</div><div class="stat-label">Loading…</div></div>
+              </div>
+            </div>
+            <div class="glass-card fade-in">
+              <h2 class="card-title">Recent Quizzes</h2>
+              <div id="recentHistoryList">No quizzes yet.</div>
+            </div>
+          </section>
+          <section class="generate-page page-section" id="generatePage" style="display:none;">
+            <div class="glass-card fade-in">
+              <h2 class="card-title">Generate a Quiz</h2>
+              <form id="quizForm" autocomplete="off" class="quiz-flex-col">
+                <label class="form-label quiz-field">
+                  <textarea id="notesInput" placeholder=" "></textarea>
+                  <span>Paste Notes</span>
+                </label>
+                <div class="upload-area quiz-field" id="uploadArea">
+                  <div class="upload-flex-row">
+                    <input type="file" id="pdfInput" accept="application/pdf" />
+                    <span>Upload PDF (optional)</span>
+                  </div>
+                  <div id="uploadStatus" class="upload-status"></div>
+                </div>
+                <label class="form-label quiz-field">
+                  <select id="difficulty">
+                    <option value="">Select difficulty</option>
+                    <option value="Mixed">Mixed</option>
+                    <option value="Easy">Easy</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Hard">Hard</option>
+                  </select>
+                  <span>Difficulty</span>
+                </label>
+                <label class="form-label quiz-field">
+                  <select id="questionType">
+                    <option value="Theory">Theory</option>
+                    <option value="Numerical">Numerical</option>
+                    <option value="Both">Both</option>
+                  </select>
+                  <span>Question Type</span>
+                </label>
+                <button class="btn-glow quiz-field" type="submit" id="generateBtn">Generate Quiz</button>
+                <div id="loadingSpinner" class="loading-spinner quiz-field" style="display:none;">
+                  <span class="dot">.</span><span class="dot">.</span><span class="dot">.</span>
+                </div>
+              </form>
+            </div>
+            <div class="quiz-section" id="quizSection"></div>
+          </section>
+          <section class="history-page page-section" id="historyPage" style="display:none;">
+            <div class="glass-card fade-in">
+              <h2 class="card-title">Quiz History</h2>
+              <div id="historyList">Loading…</div>
+            </div>
+          </section>
+          <section class="settings-page page-section" id="settingsPage" style="display:none;">
+            <div class="glass-card fade-in">
+              <h2 class="card-title">Settings</h2>
+              <div class="settings-group">
+                <label class="switch-label">Theme
+                  <select id="themeSelect">
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                    <option value="neonblue">Neon Blue</option>
+                  </select>
+                </label>
+              </div>
+              <div class="account-section">
+                <h3>Account</h3>
+                <div id="accountDetails"></div>
+                <button class="btn-glow danger" id="signOutBtn" style="margin-top:18px;">Sign Out</button>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+      <script>
+        // --- APP STATE ---
+        let currentUser = null;
+        let currentQuizId = null;
+        let currentDocumentId = null;
+        const quizAnswers = {}; // questionId -> selected answer text
+
+        function escapeHtml(str) {
+          return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        }
+
+        // A fetch that fails with TypeError means the browser couldn't even
+        // reach the origin (no server there at all) — as opposed to the
+        // server responding with an error status, which is a different,
+        // recoverable situation. That specific failure mode almost always
+        // means this page was opened the wrong way (double-clicked as a
+        // file://, or served by an unrelated static-file tool instead of
+        // node server.js).
+        function isNetworkFailure(e) {
+          return e instanceof TypeError;
+        }
+
+        function showWrongOriginScreen() {
+          document.getElementById('splashScreen').style.display = 'none';
+          document.getElementById('authScreen').style.display = 'none';
+          document.getElementById('mainApp').style.display = 'none';
+          document.getElementById('currentLocationNote').textContent =
+            `You're currently viewing: ${location.href}`;
+          document.getElementById('wrongOriginScreen').style.display = 'flex';
+        }
+
+        // --- SPLASH + BOOTSTRAP AUTH ---
+        window.onload = function() {
+          if (location.protocol === 'file:') {
+            showWrongOriginScreen();
+            return;
+          }
+          setTimeout(async () => {
+            document.getElementById('splashScreen').style.display = 'none';
+            try {
+              const resp = await fetch('/auth/me');
+              if (resp.ok) {
+                const data = await resp.json();
+                enterApp(data.user);
+                return;
+              }
+            } catch (e) {
+              if (isNetworkFailure(e)) {
+                showWrongOriginScreen();
+                return;
+              }
+              // otherwise fall through to the normal auth screen
+            }
+            document.getElementById('authScreen').style.display = 'flex';
+          }, 1200);
+        };
+
+        function enterApp(user) {
+          currentUser = user;
+          document.getElementById('authScreen').style.display = 'none';
+          document.getElementById('mainApp').style.display = 'flex';
+          updateGreeting();
+          loadDashboard();
+        }
+
+        function showAuthError(message) {
+          const el = document.getElementById('authError');
+          el.textContent = message;
+          el.style.display = message ? '' : 'none';
+        }
+
+        // Google OAuth callback: verify the credential server-side, don't trust it client-side
+        window.handleGoogleSignIn = async function(response) {
+          if (!response.credential) return;
+          try {
+            const resp = await fetch('/auth/google', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ credential: response.credential })
+            });
+            // Our real backend always replies with JSON on this route. If parsing
+            // fails, we reached *some* server, but not this app's — e.g. a static
+            // file preview tool (VS Code "Go Live", Live Server, etc.) that has no
+            // idea what /auth/google is and just returns its own 404 HTML page.
+            const data = await resp.json().catch(() => null);
+            if (data === null) { showWrongOriginScreen(); return; }
+            if (!resp.ok) {
+              showAuthError(data.message || 'Google sign-in failed.');
+              return;
+            }
+            showAuthError('');
+            enterApp(data.user);
+          } catch (e) {
+            if (isNetworkFailure(e)) { showWrongOriginScreen(); return; }
+            showAuthError('Could not reach the server. Please try again.');
+          }
+        };
+
+        document.getElementById('continueGuestBtn').onclick = async function() {
+          try {
+            const resp = await fetch('/auth/guest', { method: 'POST' });
+            const data = await resp.json().catch(() => null);
+            if (data === null) { showWrongOriginScreen(); return; }
+            if (!resp.ok) {
+              showAuthError(data.message || 'Could not start a guest session.');
+              return;
+            }
+            showAuthError('');
+            enterApp(data.user);
+          } catch (e) {
+            if (isNetworkFailure(e)) { showWrongOriginScreen(); return; }
+            showAuthError('Could not reach the server. Please try again.');
+          }
+        };
+
+        document.getElementById('signOutBtn').onclick = async function() {
+          try {
+            await fetch('/auth/logout', { method: 'POST' });
+          } catch (e) {
+            // ignore network errors on logout
+          }
+          location.reload();
+        };
+
+        // --- PARTICLES ---
+        function createParticles() {
+          const container = document.querySelector('.particles');
+          for (let i = 0; i < 24; i++) {
+            const p = document.createElement('div');
+            p.className = 'particle';
+            p.style.width = p.style.height = (Math.random() * 16 + 10) + 'px';
+            p.style.left = (Math.random() * 100) + '%';
+            p.style.top = (Math.random() * 100) + '%';
+            p.style.animationDuration = (Math.random() * 8 + 8) + 's';
+            container.appendChild(p);
+          }
+        }
+        createParticles();
+
+        // --- SIDEBAR TOGGLE ---
+        document.getElementById('sidebarToggle').onclick = function() {
+          document.getElementById('sidebar').classList.toggle('collapsed');
+        };
+
+        // --- PAGE NAVIGATION ---
+        const menuItems = document.querySelectorAll('.menu-item');
+        const pages = {
+          dashboard: document.getElementById('dashboardPage'),
+          generate: document.getElementById('generatePage'),
+          history: document.getElementById('historyPage'),
+          settings: document.getElementById('settingsPage'),
+        };
+        menuItems.forEach(item => {
+          item.onclick = function() {
+            menuItems.forEach(i=>i.classList.remove('active'));
+            this.classList.add('active');
+            Object.values(pages).forEach(p=>p.style.display='none');
+            pages[this.dataset.page].style.display='';
+            if (this.dataset.page === 'settings') renderSettings();
+            if (this.dataset.page === 'history') loadHistory();
+            if (this.dataset.page === 'dashboard') loadDashboard();
+          };
+        });
+        document.getElementById('gotoGenerate').onclick = ()=>{
+          menuItems[1].click();
+        };
+
+        function updateGreeting() {
+          document.getElementById('userGreeting').innerHTML = currentUser && currentUser.name
+            ? `Welcome, <b>${escapeHtml(currentUser.name)}</b>!`
+            : '';
+        }
+
+        // --- DASHBOARD ---
+        function statTile(value, label) {
+          return `<div class="stat-tile"><div class="stat-value">${escapeHtml(String(value))}</div><div class="stat-label">${escapeHtml(label)}</div></div>`;
+        }
+
+        async function loadDashboard() {
+          const grid = document.getElementById('statGrid');
+          const recent = document.getElementById('recentHistoryList');
+          try {
+            const resp = await fetch('/api/dashboard');
+            if (!resp.ok) throw new Error('Failed to load dashboard');
+            const d = await resp.json();
+            grid.innerHTML = [
+              statTile(d.totalAttempted, 'Quizzes Attempted'),
+              statTile(d.totalCompleted, 'Quizzes Completed'),
+              statTile(d.averageScore + '%', 'Average Score'),
+              statTile(d.highestScore + '%', 'Highest Score'),
+              statTile(d.lowestScore + '%', 'Lowest Score'),
+              statTile(d.studyStreak, 'Day Streak'),
+              statTile(d.accuracy + '%', 'Accuracy'),
+              statTile(d.correctAnswers, 'Correct Answers'),
+              statTile(d.incorrectAnswers, 'Incorrect Answers'),
+              statTile(d.documentsUploaded, 'Documents'),
+            ].join('');
+
+            if (!d.recentHistory || d.recentHistory.length === 0) {
+              recent.innerHTML = 'No quizzes yet. Generate one to get started!';
+            } else {
+              recent.innerHTML = `<div class="history-list">${d.recentHistory.map(renderHistoryRow).join('')}</div>`;
+            }
+          } catch (e) {
+            grid.innerHTML = '<div class="glass-card">Could not load your stats.</div>';
+          }
+        }
+
+        function renderHistoryRow(q) {
+          const pct = q.total > 0 ? Math.round((q.score / q.total) * 100) : 0;
+          const date = new Date(q.completedAt).toLocaleString();
+          return `<div class="history-row">
+            <div>
+              <div class="history-title">${escapeHtml(q.documentFilename)}</div>
+              <div class="history-meta">${escapeHtml(date)} · ${escapeHtml(q.difficulty||'')} · ${escapeHtml(q.questionType||'')}</div>
+            </div>
+            <div class="history-score">${q.score}/${q.total} (${pct}%)</div>
+          </div>`;
+        }
+
+        // --- HISTORY PAGE ---
+        async function loadHistory() {
+          const container = document.getElementById('historyList');
+          container.innerHTML = 'Loading…';
+          try {
+            const resp = await fetch('/api/history');
+            if (!resp.ok) throw new Error('failed');
+            const data = await resp.json();
+            if (!data.history || data.history.length === 0) {
+              container.innerHTML = 'No history yet. Generate and complete a quiz first.';
+              return;
+            }
+            container.innerHTML = `<div class="history-list">${data.history.map(renderHistoryRow).join('')}</div>`;
+          } catch (e) {
+            container.innerHTML = 'Could not load quiz history.';
+          }
+        }
+
+        // --- SETTINGS PAGE ---
+        function renderSettings() {
+          const el = document.getElementById('accountDetails');
+          if (!currentUser) { el.innerHTML = 'Not signed in.'; return; }
+          el.innerHTML = `
+            ${currentUser.avatar ? `<img src="${escapeHtml(currentUser.avatar)}" alt="" style="width:56px;height:56px;border-radius:50%;margin-bottom:10px;" />` : ''}
+            <div><b>Name:</b> ${escapeHtml(currentUser.name || '')}</div>
+            <div><b>Email:</b> ${escapeHtml(currentUser.email || (currentUser.isGuest ? 'Guest account' : ''))}</div>
+            <div><b>Member since:</b> ${escapeHtml(new Date(currentUser.createdAt).toLocaleDateString())}</div>
+            <div><b>Last login:</b> ${escapeHtml(new Date(currentUser.lastLoginAt).toLocaleString())}</div>
+          `;
+        }
+
+        // --- PDF UPLOAD (uploads immediately on file select, so we can capture documentId) ---
+        document.getElementById('pdfInput').addEventListener('change', async function() {
+          console.log('PDF input changed');
+          const statusEl = document.getElementById('uploadStatus');
+          currentDocumentId = null;
+          if (!this.files.length) { statusEl.textContent = ''; return; }
+          const file = this.files[0];
+          console.log('PDF selected:', file.name, '| type:', file.type, '| size:', file.size);
+          if (file.type !== 'application/pdf') {
+            statusEl.textContent = 'Please choose a PDF file.';
+            this.value = '';
+            return;
+          }
+          const maxSize = 20 * 1024 * 1024;
+          if (file.size > maxSize) {
+            statusEl.textContent = 'PDF is too large (max 20MB).';
+            this.value = '';
+            return;
+          }
+          statusEl.textContent = `Uploading ${file.name}…`;
+          try {
+            const formData = new FormData();
+            formData.append('pdf', file);
+            console.log('Sending PDF to /upload-pdf...');
+            const resp = await fetch('/upload-pdf', { method: 'POST', body: formData });
+            console.log('Upload response status:', resp.status);
+            const data = await resp.json().catch(() => null);
+            if (data === null) {
+              console.log('Upload response was not valid JSON — likely not reaching this app\'s server.');
+              statusEl.textContent = `PDF upload failed: server returned an unexpected response (HTTP ${resp.status}).`;
+              this.value = '';
+              return;
+            }
+            if (!resp.ok) {
+              console.log('PDF upload failed:', data.message);
+              statusEl.textContent = `PDF upload failed: ${data.message || `server returned HTTP ${resp.status}`}`;
+              this.value = '';
+              return;
+            }
+            document.getElementById('notesInput').value = data.text;
+            currentDocumentId = data.documentId;
+            console.log('PDF upload succeeded, documentId:', data.documentId);
+            statusEl.textContent = `✅ Loaded text from ${file.name}`;
+          } catch (e) {
+            console.log('PDF upload threw an exception:', e.message);
+            statusEl.textContent = `PDF upload failed: could not reach the server (${e.message}).`;
+            this.value = '';
+          }
+        });
+
+        // --- QUIZ GENERATION ---
+        document.getElementById('quizForm').onsubmit = async function(e) {
+          e.preventDefault();
+          const spinner = document.getElementById('loadingSpinner');
+          const quizSection = document.getElementById('quizSection');
+          const generateBtn = document.getElementById('generateBtn');
+          spinner.style.display = '';
+          quizSection.innerHTML = '';
+          generateBtn.disabled = true;
+          currentQuizId = null;
+          for (const k of Object.keys(quizAnswers)) delete quizAnswers[k];
+          try {
+            const text = document.getElementById('notesInput').value.trim();
+            if (!text) {
+              alert('Please provide notes or upload a PDF.');
+              return;
+            }
+            const difficulty = document.getElementById('difficulty').value;
+            const questionType = document.getElementById('questionType').value;
+
+            // Abort if the server takes too long, so the UI never spins forever
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 60000);
+            let resp;
+            try {
+              resp = await fetch('/generate-quiz', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text, difficulty, questionType, documentId: currentDocumentId }),
+                signal: controller.signal
+              });
+            } finally {
+              clearTimeout(timeoutId);
+            }
+
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+              quizSection.innerHTML = `<div class="glass-card">${escapeHtml(data.message || 'Failed to generate quiz. Please try again.')}</div>`;
+              return;
+            }
+
+            const questions = data.quiz || [];
+            if (questions.length === 0) {
+              quizSection.innerHTML = '<div class="glass-card">No questions could be generated from this text.</div>';
+              return;
+            }
+            currentQuizId = data.quizId;
+            renderQuiz(questions);
+            if (data.usedFallback) {
+              const aiCount = data.aiGeneratedCount || 0;
+              const fbCount = data.fallbackCount || questions.length;
+              const note = aiCount > 0
+                ? `⚠️ ${aiCount} of ${questions.length} questions were AI-generated; the rest (${fbCount}) were built directly from your notes because the AI provider's free-tier rate limit was reached partway through. This is normal for free tiers — try again in a minute for more AI questions, or these fallback questions are still fully accurate to your text.`
+                : `⚠️ AI generation was unavailable (provider not configured, or its rate limit/quota was already used up), so all ${questions.length} questions were built directly from your notes using the local fallback.`;
+              quizSection.insertAdjacentHTML('afterbegin', `<div class="glass-card" style="margin-bottom:16px;">${escapeHtml(note)}</div>`);
+            }
+          } catch (err) {
+            const message = err && err.name === 'AbortError'
+              ? 'The request took too long and was cancelled. Please try again with shorter text.'
+              : 'Something went wrong while generating the quiz. Please try again.';
+            quizSection.innerHTML = `<div class="glass-card">${message}</div>`;
+          } finally {
+            spinner.style.display = 'none';
+            generateBtn.disabled = false;
+          }
+        };
+
+        function shuffle(arr) {
+          const a = arr.slice();
+          for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+          }
+          return a;
+        }
+
+        function renderQuiz(questions) {
+          let html = '';
+          let score = 0, answered = 0;
+          questions.forEach((q, idx) => {
+            const name = `q${idx}`;
+            const shuffledOptions = q.options && q.options.length ? shuffle(q.options) : [];
+            html += `<div class='quiz-card fade-in' data-qid="${escapeHtml(q.id)}">
+              <span class='difficulty badge-${escapeHtml((q.difficulty||'').toLowerCase())}'>${escapeHtml(q.difficulty||'')}</span>
+              <p><b>Q${idx+1}:</b> ${escapeHtml(q.question)}</p>
+              ${shuffledOptions.length ? `<div class='options-list'>${shuffledOptions.map((opt, optIdx) => {
+                const safeOpt = escapeHtml(opt);
+                const safeAnswer = escapeHtml(q.answer);
+                const safeExpl = escapeHtml(q.explanation||'');
+                const optId = `${name}_opt${optIdx}`;
+                return `<label class='option-row' for='${optId}'>
+                  <input type="radio" id="${optId}" name="${name}" value="${safeOpt}" data-answer="${safeAnswer}" data-explanation="${safeExpl}" data-qid="${escapeHtml(q.id)}" onchange="checkQuizAnswer(this, ${questions.length})">
+                  <span class='option-text'>${safeOpt}</span>
+                </label>`;
+              }).join('')}</div>` : `<input type='text' placeholder='Type your answer...' data-answer='${escapeHtml(q.answer)}' data-explanation='${escapeHtml(q.explanation||'')}' data-qid="${escapeHtml(q.id)}" onblur='checkQuizAnswer(this, ${questions.length})'>`}
+              <div id='exp${idx}'></div>
+            </div>`;
+          });
+          document.getElementById('quizSection').innerHTML = `
+            <div class='score-counter' id='scoreCounter'></div>
+            <div class='score-bar'><div class='score-fill' id='scoreFill'></div></div>
+            <div class='quiz-cards'>${html}</div>
+            <button class='btn-glow' id='submitQuizBtn' style="margin-top:24px;">Submit &amp; Save Results</button>
+            <div id="submitStatus" style="margin-top:12px;"></div>
+          `;
+          window.checkQuizAnswer = function(el, total) {
+            const correct = (el.dataset.answer || '').trim();
+            const explanation = el.dataset.explanation || '';
+            const qid = el.dataset.qid;
+            const container = el.closest('.quiz-card');
+            const exp = container.querySelector("div[id^='exp']");
+            const chosen = el.value || '';
+            const isCorrect = !!chosen && chosen.trim().toLowerCase() === correct.toLowerCase();
+            quizAnswers[qid] = chosen;
+
+            // Only score/lock once per question
+            const optionRows = container.querySelectorAll('.option-row');
+            if (optionRows.length) {
+              if (container.dataset.answered === '1') return;
+              container.dataset.answered = '1';
+              answered++;
+              if (isCorrect) score++;
+              optionRows.forEach(row => {
+                const input = row.querySelector('input');
+                input.disabled = true;
+                const isThisCorrect = input.value.trim().toLowerCase() === correct.toLowerCase();
+                if (isThisCorrect) row.classList.add('option-correct');
+                else if (input.checked) row.classList.add('option-wrong');
+              });
+            } else {
+              answered++;
+              if (isCorrect) score++;
+            }
+
+            if (isCorrect) {
+              exp.innerHTML = `<div class='explanation explanation-correct'>Correct ✅${explanation ? `<br>${escapeHtml(explanation)}` : ''}</div>`;
+            } else {
+              exp.innerHTML = `<div class='explanation explanation-wrong'>Wrong ❌<br><b>Correct answer:</b> ${escapeHtml(correct)}${explanation ? `<br>${escapeHtml(explanation)}` : ''}</div>`;
+            }
+            document.getElementById('scoreCounter').innerText = `Score: ${score} / ${answered}`;
+            document.getElementById('scoreFill').style.width = ((answered/total)*100) + '%';
+          };
+
+          document.getElementById('submitQuizBtn').onclick = submitQuizResults;
+        }
+
+        async function submitQuizResults() {
+          const statusEl = document.getElementById('submitStatus');
+          const btn = document.getElementById('submitQuizBtn');
+          if (!currentQuizId) {
+            statusEl.textContent = 'Nothing to submit.';
+            return;
+          }
+          const answers = Object.entries(quizAnswers).map(([questionId, answer]) => ({ questionId, answer }));
+          if (answers.length === 0) {
+            statusEl.textContent = 'Answer at least one question before submitting.';
+            return;
+          }
+          btn.disabled = true;
+          statusEl.textContent = 'Saving results…';
+          try {
+            const resp = await fetch(`/quiz/${currentQuizId}/submit`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ answers })
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+              statusEl.textContent = data.message || 'Failed to save results.';
+              btn.disabled = false;
+              return;
+            }
+            const pct = data.total > 0 ? Math.round((data.score / data.total) * 100) : 0;
+            statusEl.innerHTML = `✅ Results saved: ${data.score}/${data.total} (${pct}%). Check your Dashboard for updated stats.`;
+          } catch (e) {
+            statusEl.textContent = 'Could not reach the server to save results.';
+            btn.disabled = false;
+          }
+        }
+
+        // --- THEME LOGIC (light / dark / neon blue) ---
+        const validThemes = ['light', 'dark', 'neonblue'];
+        function applyTheme(theme) {
+          if (!validThemes.includes(theme)) theme = 'dark';
+          document.body.className = theme;
+          localStorage.setItem('quizTheme', theme);
+          const themeSelect = document.getElementById('themeSelect');
+          if (themeSelect) themeSelect.value = theme;
+          document.querySelectorAll('.theme-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.theme === theme);
+          });
+        }
+        document.getElementById('themeSelect').onchange = function() {
+          applyTheme(this.value);
+        };
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          btn.onclick = function() { applyTheme(this.dataset.theme); };
+        });
+        applyTheme(localStorage.getItem('quizTheme') || 'dark');
+
+        // --- RESPONSIVE SIDEBAR ---
+        function handleResize() {
+          if(window.innerWidth<900) document.getElementById('sidebar').classList.add('collapsed');
+          else document.getElementById('sidebar').classList.remove('collapsed');
+        }
+        window.onresize = handleResize; handleResize();
+      </script>
+      <style>
+                  @keyframes spin { 0%{transform:rotate(0deg);} 100%{transform:rotate(360deg);} }
+                /* --- Generate a Quiz Section Layout Fixes --- */
+                .quiz-flex-col {
+                  display: flex;
+                  flex-direction: column;
+                  gap: 20px;
+                }
+                .quiz-field {
+                  margin-top: 0 !important;
+                }
+                #quizForm .form-label,
+                #quizForm .upload-area,
+                #quizForm .btn-glow,
+                #quizForm .loading-spinner {
+                  margin-top: 0 !important;
+                }
+                #quizForm .form-label + .upload-area,
+                #quizForm .upload-area + .form-label,
+                #quizForm .form-label + .form-label,
+                #quizForm .form-label + .btn-glow,
+                #quizForm .form-label + .loading-spinner,
+                #quizForm .upload-area + .btn-glow,
+                #quizForm .upload-area + .loading-spinner,
+                #quizForm .form-label + .loading-spinner {
+                  margin-top: 0 !important;
+                }
+                #quizForm textarea {
+                  width: 100%;
+                  max-width: 100%;
+                  min-height: 110px;
+                  padding: 14px 16px;
+                  border-radius: 14px;
+                  box-sizing: border-box;
+                  resize: vertical;
+                }
+                .upload-flex-row {
+                  display: flex;
+                  align-items: center;
+                  gap: 16px;
+                }
+                #quizForm .upload-area {
+                  padding: 0 0 0 0;
+                  background: none;
+                  border: none;
+                }
+                #quizForm input[type="file"] {
+                  flex-shrink: 0;
+                }
+                #quizForm .btn-glow {
+                  margin-top: 0 !important;
+                }
+                #quizForm .quiz-field {
+                  margin-top: 0 !important;
+                }
+                .upload-status {
+                  margin-top: 8px;
+                  font-size: 0.9rem;
+                  color: var(--text-secondary);
+                }
+                @media (max-width: 900px) {
+                  .quiz-flex-col { gap: 16px; }
+                }
+        :root {
+          --bg-primary: #0B1120;
+          --bg-secondary: #111827;
+          --card-bg: rgba(255,255,255,0.06);
+          --border: rgba(255,255,255,0.08);
+          --gradient: linear-gradient(90deg, #6366F1, #3B82F6, #06B6D4);
+          --glow-accent: rgba(99,102,241,0.6);
+          --text-primary: #fff;
+          --text-secondary: #9CA3AF;
+          --success: #22C55E;
+          --danger: #EF4444;
+          --warning: #F59E0B;
+        }
+        html, body {
+          height: 100%;
+          margin: 0;
+          padding: 0;
+          background: var(--bg-primary);
+          color: var(--text-primary);
+          font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+          min-height: 100vh;
+          overflow-x: hidden;
+        }
+        .bg-animated {
+          position: fixed; z-index: 0; width: 100vw; height: 100vh;
+          background: var(--gradient);
+          filter: blur(80px) brightness(0.7);
+          animation: bgMove 16s linear infinite alternate;
+          pointer-events: none;
+        }
+        @keyframes bgMove {
+          0% { filter: blur(80px) brightness(0.7) hue-rotate(0deg); }
+          100% { filter: blur(80px) brightness(0.7) hue-rotate(60deg); }
+        }
+        .particles {
+          position: fixed; z-index: 1; width: 100vw; height: 100vh; pointer-events: none;
+        }
+        .particle {
+          position: absolute; border-radius: 50%; background: var(--glow-accent);
+          opacity: 0.18; box-shadow: 0 0 24px 8px var(--glow-accent);
+          animation: float 12s linear infinite alternate;
+        }
+        @keyframes float {
+          0% { transform: translateY(0) scale(1); }
+          100% { transform: translateY(-40px) scale(1.2); }
+        }
+        .app-container {
+          display: flex; min-height: 100vh; position: relative; z-index: 2;
+        }
+        .sidebar {
+          width: 260px; background: var(--bg-secondary); border-right: 1.5px solid var(--border);
+          display: flex; flex-direction: column; align-items: flex-start; padding: 32px 0 0 0;
+          transition: width 0.3s cubic-bezier(.4,0,.2,1), box-shadow 0.3s;
+          min-height: 100vh; position: relative; z-index: 3;
+        }
+        .sidebar.collapsed { width: 64px; }
+        .logo-glow {
+          font-size: 2.1rem; font-weight: 700; margin: 0 0 32px 32px;
+          display: flex; align-items: center; gap: 10px;
+          text-shadow: 0 0 16px var(--glow-accent), 0 0 32px #6366F1;
+          letter-spacing: 1px;
+        }
+        .logo-gradient {
+          background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+          animation: shine 2.5s linear infinite alternate;
+        }
+        .logo-text {
+          color: var(--text-primary); font-weight: 800; letter-spacing: 2px;
+          text-shadow: 0 0 8px var(--glow-accent);
+        }
+        .sidebar-menu { width: 100%; }
+        .menu-item {
+          display: flex; align-items: center; gap: 12px; padding: 16px 32px;
+          color: var(--text-secondary); font-size: 1.1rem; cursor: pointer;
+          border-left: 4px solid transparent; border-radius: 0 18px 18px 0;
+          margin-bottom: 4px; transition: background 0.3s, color 0.3s, border 0.3s, box-shadow 0.3s;
+        }
+        .menu-item.active {
+          background: var(--card-bg); color: #fff; border-left: 4px solid #6366F1;
+          box-shadow: 0 0 16px 2px var(--glow-accent);
+        }
+        .menu-item:hover {
+          background: var(--card-bg); color: #fff; box-shadow: 0 0 8px 1px var(--glow-accent);
+        }
+        .sidebar-toggle {
+          position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+          background: var(--card-bg); border: none; color: #fff; font-size: 1.5rem;
+          border-radius: 12px; padding: 8px 18px; cursor: pointer;
+          box-shadow: 0 0 8px 2px var(--glow-accent);
+          transition: background 0.3s;
+        }
+        .sidebar.collapsed .logo-text { display: none; }
+        .sidebar.collapsed .menu-item span:not(:first-child) { display: none; }
+        .sidebar.collapsed { width: 64px; }
+        .sidebar.collapsed .menu-item { padding-left: 16px; }
+        .sidebar.collapsed .sidebar-toggle { left: 50%; }
+        .main-area {
+          flex: 1; padding: 0 0 0 0; min-height: 100vh; position: relative;
+          display: flex; flex-direction: column;
+        }
+        .main-header {
+          padding: 48px 32px 16px 32px; text-align: left;
+        }
+        .shiny-heading {
+          font-size: 2.8rem; font-weight: 900; margin: 0 0 10px 0;
+          color: #A5B4FC; /* Distinct soft blue-violet */
+          background: none;
+          -webkit-background-clip: initial;
+          -webkit-text-fill-color: initial;
+          text-shadow: none;
+          letter-spacing: 1.5px;
+        }
+        @keyframes shine {
+          0% { filter: brightness(1.1) drop-shadow(0 0 8px #6366F1); }
+          100% { filter: brightness(1.3) drop-shadow(0 0 24px #06B6D4); }
+        }
+        .subheading {
+          color: var(--text-secondary); font-size: 1.2rem; margin-bottom: 8px;
+          opacity: 0; animation: fadeIn 1.2s 0.5s forwards;
+        }
+        .user-greeting { font-size: 1.1rem; margin-top: 8px; color: var(--success); }
+        .page-section { padding: 0 32px 32px 32px; }
+        .glass-card {
+          background: var(--card-bg); border-radius: 22px; box-shadow: 0 8px 32px 0 var(--glow-accent);
+          border: 1.5px solid var(--border); padding: 32px 28px; margin-bottom: 32px;
+          backdrop-filter: blur(16px) saturate(1.2);
+          transition: box-shadow 0.3s, background 0.3s;
+        }
+        .glass-card:hover { box-shadow: 0 0 48px 8px var(--glow-accent); }
+        .card-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 12px; }
+        .btn-glow {
+          background: var(--gradient); color: #fff; border: none; border-radius: 18px;
+          padding: 12px 32px; font-size: 1.1rem; font-weight: 700; margin-top: 18px;
+          box-shadow: 0 0 16px 2px var(--glow-accent);
+          cursor: pointer; transition: background 0.3s, box-shadow 0.3s, filter 0.3s;
+          outline: none;
+        }
+        .btn-glow:hover { filter: brightness(1.2); box-shadow: 0 0 32px 8px var(--glow-accent); }
+        .btn-glow:disabled { opacity: 0.6; cursor: not-allowed; filter: none; }
+        .btn-glow.danger { background: linear-gradient(90deg, #EF4444, #F59E0B); }
+        .fade-in { opacity: 0; animation: fadeIn 1.2s forwards; }
+        @keyframes fadeIn { to { opacity: 1; } }
+        .form-label {
+          display: flex; flex-direction: column; gap: 4px; margin-bottom: 18px; position: relative;
+        }
+        .form-label input, .form-label select, .form-label textarea {
+          background: var(--bg-secondary); border: 1.5px solid var(--border); border-radius: 14px;
+          color: #fff; padding: 12px 16px; font-size: 1rem; outline: none;
+          margin-top: 8px; transition: border 0.3s, box-shadow 0.3s;
+        }
+        .form-label input:focus, .form-label select:focus, .form-label textarea:focus {
+          border: 1.5px solid #6366F1; box-shadow: 0 0 8px 2px var(--glow-accent);
+        }
+        /* keep difficulty label from turning blue when focused */
+        #difficulty:focus + span, #difficulty:not([value=""]) + span {
+          color: var(--text-secondary) !important;
+        }
+        .form-label span {
+          position: absolute; left: 18px; top: 18px; color: var(--text-secondary); font-size: 1rem;
+          pointer-events: none; transition: 0.2s; background: transparent;
+        }
+        .form-label input:focus + span, .form-label input:not(:placeholder-shown) + span,
+        .form-label textarea:focus + span, .form-label textarea:not(:placeholder-shown) + span,
+        .form-label select:focus + span, .form-label select:not([value=""]) + span {
+          top: -10px; left: 12px; font-size: 0.85rem; color: #6366F1; background: var(--bg-secondary);
+          padding: 0 4px;
+        }
+        .upload-area {
+          background: var(--bg-secondary); border: 1.5px dashed #6366F1; border-radius: 14px;
+          color: var(--text-secondary); padding: 18px; text-align: center; margin-bottom: 18px;
+          transition: border 0.3s, background 0.3s;
+        }
+        .upload-area:hover { border: 1.5px solid #06B6D4; background: var(--card-bg); }
+        .loading-spinner { text-align: center; margin-top: 1rem; }
+        .dot { font-size: 2rem; color: #6366F1; animation: blink 1.2s infinite alternate; }
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink { 0%{opacity:0.2;} 100%{opacity:1;} }
+        .quiz-section { margin-top: 32px; }
+        .quiz-cards { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 18px; }
+        .quiz-card {
+          background: var(--card-bg); border-radius: 18px; box-shadow: 0 0 16px 2px var(--glow-accent);
+          border: 1.5px solid var(--border); padding: 24px 18px; min-width: 260px; flex: 1 1 320px;
+          transition: box-shadow 0.3s, transform 0.3s;
+          margin-bottom: 8px; position: relative;
+        }
+        .quiz-card:hover { box-shadow: 0 0 32px 8px var(--glow-accent); transform: translateY(-6px) scale(1.03); }
+        .tag {
+          display: inline-block; background: #6366F1; color: #fff; border-radius: 8px; padding: 2px 10px;
+          font-size: 0.9rem; margin-right: 8px; margin-bottom: 4px;
+          box-shadow: 0 0 8px 2px var(--glow-accent);
+        }
+        .difficulty {
+          display: inline-block; border-radius: 8px; padding: 2px 10px; font-size: 0.9rem; margin-bottom: 4px;
+          margin-right: 8px; font-weight: 600;
+        }
+        .badge-easy { background: #22C55E; color: #fff; }
+        .badge-medium { background: #F59E0B; color: #fff; }
+        .badge-hard { background: #EF4444; color: #fff; }
+        .score-counter { font-size: 1.1rem; color: var(--text-primary); margin-bottom: 8px; }
+        .score-bar { width: 100%; height: 10px; background: var(--border); border-radius: 8px; margin-bottom: 12px; }
+        .score-fill { height: 100%; background: var(--gradient); border-radius: 8px; width: 0%; transition: width 0.3s; }
+        .options-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+        .option-row {
+          display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+          border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg-secondary);
+          cursor: pointer; transition: border 0.2s, background 0.2s, box-shadow 0.2s;
+        }
+        .option-row:hover { border-color: #6366F1; box-shadow: 0 0 8px 1px var(--glow-accent); }
+        .option-row input[type="radio"] { accent-color: #6366F1; cursor: pointer; }
+        .option-row .option-text { color: var(--text-primary); }
+        .option-row.option-correct {
+          border-color: var(--success); background: color-mix(in srgb, var(--success) 18%, var(--bg-secondary));
+          box-shadow: 0 0 10px 1px color-mix(in srgb, var(--success) 50%, transparent);
+        }
+        .option-row.option-wrong {
+          border-color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, var(--bg-secondary));
+          box-shadow: 0 0 10px 1px color-mix(in srgb, var(--danger) 50%, transparent);
+        }
+        .explanation { margin-top: 8px; font-size: 0.98rem; padding: 10px 14px; border-radius: 12px; }
+        .explanation-correct { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+        .explanation-wrong { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+        .settings-group { margin-bottom: 24px; }
+        .switch-label { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+        .account-section { margin-top: 24px; }
+        .stat-grid {
+          display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-top: 8px;
+        }
+        .stat-tile {
+          background: var(--bg-secondary); border: 1.5px solid var(--border); border-radius: 14px;
+          padding: 16px; text-align: center;
+        }
+        .stat-value { font-size: 1.6rem; font-weight: 800; color: #A5B4FC; }
+        .stat-label { font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px; }
+        .history-list { display: flex; flex-direction: column; gap: 10px; }
+        .history-row {
+          display: flex; justify-content: space-between; align-items: center; gap: 12px;
+          background: var(--bg-secondary); border: 1.5px solid var(--border); border-radius: 12px;
+          padding: 12px 16px;
+        }
+        .history-title { font-weight: 600; }
+        .history-meta { font-size: 0.85rem; color: var(--text-secondary); margin-top: 2px; }
+        .history-score { font-weight: 700; color: #A5B4FC; white-space: nowrap; }
+        @media (max-width: 900px) {
+          .app-container { flex-direction: column; }
+          .sidebar { width: 100vw; flex-direction: row; align-items: center; min-height: 64px; height: 64px; padding: 0 0 0 0; border-right: none; border-bottom: 1.5px solid var(--border); }
+          .sidebar.collapsed { width: 100vw; }
+          .logo-glow { margin: 0 0 0 18px; font-size: 1.3rem; }
+          .sidebar-menu { display: flex; flex-direction: row; width: auto; }
+          .menu-item { padding: 8px 12px; border-radius: 12px; font-size: 1rem; margin-bottom: 0; margin-right: 8px; }
+          .sidebar-toggle { position: static; margin-left: auto; }
+          .main-header { padding: 32px 12px 8px 12px; }
+          .page-section { padding: 0 8px 18px 8px; }
+          .glass-card { padding: 18px 8px; }
+          .quiz-cards { flex-direction: column; gap: 12px; }
+        }
+        body.dark {
+          --bg-primary: #0B1120;
+          --bg-secondary: #111827;
+          --card-bg: rgba(255,255,255,0.06);
+          --border: rgba(255,255,255,0.08);
+          --gradient: linear-gradient(90deg, #6366F1, #3B82F6, #06B6D4);
+          --glow-accent: rgba(99,102,241,0.6);
+          --text-primary: #FFFFFF;
+          --text-secondary: #9CA3AF;
+        }
+        body.neonblue {
+          --bg-primary: #050b1a;
+          --bg-secondary: #0a1330;
+          --card-bg: rgba(6,182,212,0.12);
+          --border: rgba(6,182,212,0.25);
+          --gradient: linear-gradient(90deg, #06B6D4, #3B82F6, #6366F1);
+          --glow-accent: rgba(6,182,212,0.85);
+          --text-primary: #E0FCFF;
+          --text-secondary: #7DD3FC;
+        }
+        body.light {
+          --bg-primary: #F3F4F6;
+          --bg-secondary: #FFFFFF;
+          --card-bg: rgba(99,102,241,0.06);
+          --border: rgba(17,24,39,0.10);
+          --gradient: linear-gradient(90deg, #6366F1, #3B82F6, #06B6D4);
+          --glow-accent: rgba(99,102,241,0.25);
+          --text-primary: #111827;
+          --text-secondary: #4B5563;
+        }
+        body.light .shiny-heading { color: #4338CA; }
+        body.light .form-label input,
+        body.light .form-label select,
+        body.light .form-label textarea { color: #111827; }
+        body.light .logo-text { text-shadow: none; }
+        body.light .btn-glow,
+        body.light .menu-item.active,
+        body.light .option-row .option-text { color: #fff; }
+        body.light .option-row .option-text { color: var(--text-primary); }
+        body.light .stat-value { color: #4338CA; }
+        body.light .history-score { color: #4338CA; }
+        .theme-toggle-group {
+          display: flex; gap: 8px; margin-left: auto; align-items: center;
+        }
+        .theme-btn {
+          background: var(--bg-secondary); border: 1.5px solid var(--border); color: var(--text-primary);
+          border-radius: 12px; padding: 8px 14px; font-size: 1rem; cursor: pointer;
+          transition: box-shadow 0.2s, border 0.2s;
+        }
+        .theme-btn:hover { border-color: #6366F1; box-shadow: 0 0 8px 1px var(--glow-accent); }
+        .theme-btn.active { border-color: #6366F1; box-shadow: 0 0 12px 2px var(--glow-accent); }
+        body.no-anim *,
+        body.no-anim *:before,
+        body.no-anim *:after {
+          animation: none !important;
+          transition: none !important;
+          /* Do NOT set display:none or visibility:hidden here! */
+        }
+      </style>
+    </body>
+    </html>

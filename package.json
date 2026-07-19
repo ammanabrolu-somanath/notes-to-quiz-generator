@@ -1,0 +1,32 @@
+{
+  "name": "notes-to-quiz-generator",
+  "version": "1.0.0",
+  "description": "MY FRIST HACKATHON PROJECT (CONVERTING NOTES TO PDF)",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ammanabrolu-somanath/notes-to-quiz-generator.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/ammanabrolu-somanath/notes-to-quiz-generator/issues"
+  },
+  "homepage": "https://github.com/ammanabrolu-somanath/notes-to-quiz-generator#readme",
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "google-auth-library": "^10.9.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.1.0",
+    "openai": "^6.25.0",
+    "pdf-parse": "^2.4.5"
+  }
+}

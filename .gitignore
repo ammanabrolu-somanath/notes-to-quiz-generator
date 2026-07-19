@@ -1,3 +1,9 @@
+# App data
+data.sqlite3
+.session_secret
+uploads/*
+!uploads/.gitkeep
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
